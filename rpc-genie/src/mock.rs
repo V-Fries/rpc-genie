@@ -111,9 +111,10 @@ use std::{
 use crate::SendSingleRequest;
 
 #[doc(hidden)]
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Expectations(Vec<Expectation>);
 
+#[derive(Clone)]
 struct Expectation {
     method_path: String,
     encoded_args: Box<[String]>,

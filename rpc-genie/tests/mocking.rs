@@ -154,3 +154,73 @@ async fn missing_invocation() {
 
     assert_eq!("hey".to_string(), mock._do_stuff(1).call().await.unwrap());
 }
+
+#[tokio::test]
+async fn clone_mock() {
+    let mock = service::ClientStubMock::new(|expectation_setter| {
+        expectation_setter
+            ._do_stuff(1)
+            .call()
+            .returns("hey".to_owned());
+    });
+
+    assert_eq!(
+        "hey".to_string(),
+        mock.clone()._do_stuff(1).call().await.unwrap()
+    );
+
+    // Can use the same mock again since it was cloned
+    assert_eq!("hey".to_string(), mock._do_stuff(1).call().await.unwrap());
+}
+
+#[tokio::test]
+async fn clone_mock_after_partial_usage() {
+    let mock = service::ClientStubMock::new(|expectation_setter| {
+        expectation_setter
+            ._do_stuff(1)
+            .call()
+            .returns("hey".to_owned());
+
+        expectation_setter
+            ._do_stuff(2)
+            .call()
+            .returns("heyy".to_owned());
+    });
+
+    assert_eq!("hey".to_string(), mock._do_stuff(1).call().await.unwrap());
+
+    assert_eq!(
+        "heyy".to_string(),
+        mock.clone()._do_stuff(2).call().await.unwrap()
+    );
+    // Clone after partial usage only expect what wasn't used yet
+    assert_eq!("heyy".to_string(), mock._do_stuff(2).call().await.unwrap());
+}
+
+#[tokio::test]
+#[should_panic(
+    expected = "Mock was dropped with the following expectations unmet: [mock._do_stuff(2).call()]"
+)]
+async fn unsused_mock_clone_panics() {
+    let mock = service::ClientStubMock::new(|expectation_setter| {
+        expectation_setter
+            ._do_stuff(1)
+            .call()
+            .returns("hey".to_owned());
+
+        expectation_setter
+            ._do_stuff(2)
+            .call()
+            .returns("heyy".to_owned());
+    });
+
+    assert_eq!("hey".to_string(), mock._do_stuff(1).call().await.unwrap());
+
+    assert_eq!(
+        "heyy".to_string(),
+        mock.clone()._do_stuff(2).call().await.unwrap()
+    );
+
+    // Will panic since we cloned the mock above and didn't finish the expected cases on the
+    // original mock
+}
