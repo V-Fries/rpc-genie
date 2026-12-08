@@ -100,7 +100,7 @@ impl RegisteredTopics {
     }
 }
 
-#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, thiserror::Error)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, thiserror::Error, PartialEq, Eq)]
 pub enum StopReason {
     #[error("Error while reading from stream")]
     StreamReadError(#[from] frame::ReadError),
