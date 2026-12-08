@@ -127,7 +127,7 @@ use crate::{
     stream_handler::StreamId,
 };
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum CallError {
     #[error("Stream handler routine is stopped")]
     RoutineIsStopped(#[from] stream_handler::StopReason),
@@ -141,7 +141,7 @@ pub enum CallError {
     FailedToDeserializeResponse { deserialize_error: String },
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum NotifyError {
     #[error("Stream handler routine is stopped")]
     RoutineIsStopped(#[from] stream_handler::StopReason),

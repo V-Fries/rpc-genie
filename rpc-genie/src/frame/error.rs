@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, thiserror::Error, Serialize, Deserialize, Clone)]
+#[derive(Debug, thiserror::Error, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub enum ReadError {
     #[error("Failed to read frame size: {io_error}")]
     ReadFrameSize { io_error: String },
@@ -19,7 +19,7 @@ pub enum ReadError {
     DeserializeFrame { deserialize_error: String },
 }
 
-#[derive(Debug, thiserror::Error, Serialize, Deserialize, Clone)]
+#[derive(Debug, thiserror::Error, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub enum WriteError {
     #[error("Failed to serialize frame: {serialize_error}")]
     SerializeFrame { serialize_error: String },
