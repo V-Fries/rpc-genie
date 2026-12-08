@@ -19,6 +19,8 @@ pub fn mock(
 ) -> TokenStream {
     let struct_definition = struct_definition(mock_name, sub_services);
 
+    let impl_clone = impl_clone(mock_name, sub_services);
+
     let new_method = new_method(mock_builder_name);
 
     let stub_trait_implementation = stub_trait_implementation(
@@ -31,6 +33,8 @@ pub fn mock(
 
     quote! {
         #struct_definition
+
+        #impl_clone
 
         impl #mock_name {
             #new_method
@@ -59,6 +63,65 @@ fn struct_definition(mock_name: &TokenStream, sub_services: &[SubService]) -> To
             service_path: Option<String>,
             expectations: std::sync::Arc<std::sync::Mutex<rpc_genie::mock::Expectations>>,
             #(#sub_services_fields_definition,)*
+        }
+    }
+}
+
+fn impl_clone(mock_name: &TokenStream, sub_services: &[SubService]) -> TokenStream {
+    let sub_services_clone = sub_services
+        .iter()
+        .filter(|sub_service| sub_service.pub_keyword.is_some())
+        .map(
+            |SubService {
+                 pub_keyword: _,
+                 name,
+                 colon,
+                 path: _,
+             }| {
+                quote! {
+                    #name #colon self.#name.clone_with_overwritten_expectations(
+                        std::sync::Arc::clone(&expectations)
+                    )
+                }
+            },
+        );
+
+    quote! {
+        impl Clone for #mock_name {
+            fn clone(&self) -> Self {
+                use core::ops::Deref;
+
+                // Need to clone the expectations first or the clone of the child services will
+                // deadlock (even if they didn't deadlock, they would use a different expectations
+                // list rather than a shared one so we need to do the clone first rather than call
+                // clone recursively)
+
+                let expectations = std::sync::Arc::new(std::sync::Mutex::new(
+                    self.expectations
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .deref()
+                        .clone(),
+                ));
+
+                self.clone_with_overwritten_expectations(expectations)
+            }
+        }
+
+        impl #mock_name {
+            // Needs to be pub so parent services can call it (keep doc(hidden) as the user should
+            // not call this manually)
+            #[doc(hidden)]
+            pub fn clone_with_overwritten_expectations(
+                &self,
+                expectations: std::sync::Arc<std::sync::Mutex<rpc_genie::mock::Expectations>>
+            ) -> Self {
+                Self {
+                    service_path: self.service_path.clone(),
+                    #(#sub_services_clone,)*
+                    expectations,
+                }
+            }
         }
     }
 }
