@@ -23,7 +23,7 @@ mod counter {
 
         #[remote_method]
         pub async fn unsubscribe(&self, client: ClientStub) {
-            self.topic.unsubscribe(&client).await;
+            self.topic.unsubscribe(client).await;
         }
 
         #[remote_method]
