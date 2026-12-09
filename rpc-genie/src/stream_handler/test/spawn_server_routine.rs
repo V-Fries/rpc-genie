@@ -74,7 +74,7 @@ async fn incoming_request_gets_handler_response() {
     stub.stop().await;
     timeout(Duration::from_secs(1), async {
         loop {
-            if topic.map(async |_| {}).await.len() == 0 {
+            if topic.map(async |_| {}).await.is_empty() {
                 break;
             }
         }
@@ -132,7 +132,7 @@ async fn call_correlates_response_with_request_id() {
     stub.stop().await;
     timeout(Duration::from_secs(1), async {
         loop {
-            if topic.map(async |_| {}).await.len() == 0 {
+            if topic.map(async |_| {}).await.is_empty() {
                 break;
             }
         }
@@ -172,7 +172,7 @@ async fn notify_sends_request_without_response_id() {
     stub.stop().await;
     timeout(Duration::from_secs(1), async {
         loop {
-            if topic.map(async |_| {}).await.len() == 0 {
+            if topic.map(async |_| {}).await.is_empty() {
                 break;
             }
         }
@@ -220,7 +220,7 @@ async fn stop_resolves_pending_call() {
     stub.stop().await;
     timeout(Duration::from_secs(1), async {
         loop {
-            if topic.map(async |_| {}).await.len() == 0 {
+            if topic.map(async |_| {}).await.is_empty() {
                 break;
             }
         }
@@ -267,7 +267,7 @@ async fn peer_disconnect_resolves_pending_call() {
     stub.stop().await;
     timeout(Duration::from_secs(1), async {
         loop {
-            if topic.map(async |_| {}).await.len() == 0 {
+            if topic.map(async |_| {}).await.is_empty() {
                 break;
             }
         }
