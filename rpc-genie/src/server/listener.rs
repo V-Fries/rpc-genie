@@ -33,7 +33,9 @@ impl Listener for UnixListener {
     }
 
     fn on_routine_end(path: Option<Self::SocketAddr>) {
-        let path = path.to_owned().unwrap().as_pathname().unwrap().to_owned();
+        let Some(path) = path.and_then(|addr| addr.as_pathname().map(|p| p.to_owned())) else {
+            return;
+        };
         if let Err(err) = std::fs::remove_file(&path) {
             // TODO use a logging crate
             eprintln!("Error: Failed to delete unix socket file {path:?}: {err}")
