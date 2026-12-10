@@ -84,10 +84,11 @@ impl ServerListenRoutineJoinHandle {
 ///
 /// #[tokio::main]
 /// async fn main() {
+///     let listener = TcpListener::bind("127.0.0.1:12323").await.unwrap();
 ///     // use the generated alias not the original ServerHandle type (it's way too long)
 ///     let server_handle: service::ServerHandle<TcpListener> =
-///         rpc_genie::server::start_server(
-///             "127.0.0.1:12323",
+///         rpc_genie::server::start_server_with_listener(
+///             listener,
 ///             MAX_FRAME_SIZE,
 ///             Arc::new(service::Server {
 ///                 _stream: PhantomData,
@@ -177,13 +178,17 @@ where
     }
 }
 
-/// Start a server using a listener implementation and return its lifecycle handle.
+/// Start a server from an already-bound listener and return its lifecycle handle.
 ///
-/// You probably never want to call this directly, use
+/// Binding the listener yourself lets you control how the socket is created (umask, permissions,
+/// socket options, or file descriptors passed by e.g. systemd socket activation) before serving
+/// starts.
+///
+/// If you don't need that control, prefer the convenience wrappers
 /// [`tcp::start_server`](crate::tcp::start_server) /
-/// [`unix_socket::start_server`](crate::unix_socket::start_server) instead.
+/// [`unix_socket::start_server`](crate::unix_socket::start_server), which bind for you.
 ///
-/// This function is only useful to call manually if you plan on implementing the [`Listener`] and
+/// This function is also the entry point if you implement the [`Listener`] and
 /// [`Stream`](crate::client::Stream) traits for a custom transport.
 pub async fn start_server_with_listener<
     Listener,
