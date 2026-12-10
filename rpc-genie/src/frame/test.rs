@@ -26,12 +26,12 @@ mod rpc_request {
         let rpc_request = RpcRequest::builder()
             .method_path("method_path")
             .response_mode(RpcResponseMode::ExpectsResponseWithId(0.into()))
-            .add_param(&42u32)
+            .add_param(42u32)
             .add_param(&Foo {
                 i: 42,
                 str: "hey".to_owned(),
             })
-            .add_param(&"string")
+            .add_param("string")
             .build();
         Frame::RpcRequest(rpc_request)
             .write_frame(&mut stream_1, MAX_FRAME_SIZE)
@@ -96,9 +96,9 @@ mod rpc_request {
         let rpc_request = RpcRequest::builder()
             .method_path("method_path")
             .response_mode(RpcResponseMode::NoResponse)
-            .add_param(&42u32)
-            .add_param(&546u128)
-            .add_param(&"string")
+            .add_param(42u32)
+            .add_param(546u128)
+            .add_param("string")
             .build();
         Frame::RpcRequest(rpc_request)
             .write_frame(&mut stream_1, MAX_FRAME_SIZE)
@@ -281,7 +281,7 @@ mod max_size_check {
         let request = RpcRequest::builder()
             .response_mode(RpcResponseMode::ExpectsResponseWithId(0.into()))
             .method_path("test")
-            .add_param(&42)
+            .add_param(42)
             .build();
         match Frame::RpcRequest(request)
             .write_frame(&mut stream_1, 1)
@@ -300,7 +300,7 @@ mod max_size_check {
         let request = RpcRequest::builder()
             .response_mode(RpcResponseMode::ExpectsResponseWithId(0.into()))
             .method_path("test")
-            .add_param(&42)
+            .add_param(42)
             .build();
         Frame::RpcRequest(request)
             .write_frame(&mut stream_1, MAX_FRAME_SIZE)

@@ -180,7 +180,7 @@ async fn server_tests(
 
     tokio::time::timeout(std::time::Duration::from_secs(1), async {
         loop {
-            if server_handle.map_each_client(|_| async {}).await.len() == 0 {
+            if server_handle.map_each_client(|_| async {}).await.is_empty() {
                 break;
             }
 
