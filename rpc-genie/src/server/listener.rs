@@ -4,18 +4,22 @@ use tokio::net::{TcpListener, TcpStream, UnixListener, UnixStream};
 
 pub trait Listener: Sized + Send + 'static {
     type Stream;
+    type SocketAddr;
 
-    fn bind(addr: &str) -> impl Future<Output = Result<Self, io::Error>>;
+    fn bind(addr: &str) -> impl Future<Output = io::Result<Self>>;
 
     fn accept(&self) -> impl Future<Output = Self::Stream> + Send;
 
-    fn on_routine_end(addr: &str);
+    fn on_routine_end(addr: Option<Self::SocketAddr>);
+
+    fn local_addr(&self) -> io::Result<Self::SocketAddr>;
 }
 
 impl Listener for UnixListener {
     type Stream = UnixStream;
+    type SocketAddr = tokio::net::unix::SocketAddr;
 
-    async fn bind(path: &str) -> Result<Self, io::Error> {
+    async fn bind(path: &str) -> io::Result<Self> {
         Self::bind(path)
     }
 
@@ -28,18 +32,24 @@ impl Listener for UnixListener {
         }
     }
 
-    fn on_routine_end(path: &str) {
-        if let Err(err) = std::fs::remove_file(path) {
+    fn on_routine_end(path: Option<Self::SocketAddr>) {
+        let path = path.to_owned().unwrap().as_pathname().unwrap().to_owned();
+        if let Err(err) = std::fs::remove_file(&path) {
             // TODO use a logging crate
-            eprintln!("Error: Failed to delete unix socket file {path:?}: {err}",)
+            eprintln!("Error: Failed to delete unix socket file {path:?}: {err}")
         }
+    }
+
+    fn local_addr(&self) -> io::Result<Self::SocketAddr> {
+        self.local_addr()
     }
 }
 
 impl Listener for TcpListener {
     type Stream = TcpStream;
+    type SocketAddr = core::net::SocketAddr;
 
-    async fn bind(addr: &str) -> Result<Self, io::Error> {
+    async fn bind(addr: &str) -> io::Result<Self> {
         Self::bind(addr).await
     }
 
@@ -52,7 +62,11 @@ impl Listener for TcpListener {
         }
     }
 
-    fn on_routine_end(_addr: &str) {}
+    fn on_routine_end(_addr: Option<Self::SocketAddr>) {}
+
+    fn local_addr(&self) -> io::Result<Self::SocketAddr> {
+        self.local_addr()
+    }
 }
 
 async fn handle_accept_error(error: io::Error) {

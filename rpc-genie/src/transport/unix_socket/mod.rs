@@ -7,7 +7,8 @@ use tokio::net::{UnixListener, UnixStream};
 use crate::{
     HandleRequest, IntoRequestHandler, SubServicesFromState, SubscribableStub,
     client::{self, ClientHandle},
-    server, stream_handler,
+    server,
+    stream_handler,
 };
 
 /// Bind a Unix socket and start serving requests in the background.
@@ -65,7 +66,12 @@ where
     ClientStubWeakHandle: crate::Stub<Weak<stream_handler::Handle<UnixStream>>> + SubscribableStub,
     SubServices: SubServicesFromState<Server>,
 {
-    server::start_server::<
+    let listener = UnixListener::bind(socket_path).map_err(|err| server::Error::BindListener {
+        addr: socket_path.to_string(),
+        source: err,
+    })?;
+    
+    server::start_server_with_listener::<
         UnixListener,
         UnixStream,
         Server,
@@ -73,7 +79,7 @@ where
         ClientStubArcHandle,
         ClientStubWeakHandle,
         SubServices,
-    >(socket_path, max_frame_size, server_state)
+    >(listener, max_frame_size, server_state)
     .await
 }
 

@@ -5,7 +5,8 @@ use tokio::net::{TcpListener, TcpStream, ToSocketAddrs};
 use crate::{
     HandleRequest, IntoRequestHandler, SubServicesFromState, SubscribableStub,
     client::{self, ClientHandle},
-    server, stream_handler,
+    server,
+    stream_handler,
 };
 
 /// Bind a TCP listener and start serving requests in the background.
@@ -61,7 +62,14 @@ where
     ClientStubWeakHandle: crate::Stub<Weak<stream_handler::Handle<TcpStream>>> + SubscribableStub,
     SubServices: SubServicesFromState<Server>,
 {
-    server::start_server::<
+    let listener = TcpListener::bind(addr)
+        .await
+        .map_err(|err| server::Error::BindListener {
+            addr: addr.to_string(),
+            source: err,
+        })?;
+
+    server::start_server_with_listener::<
         TcpListener,
         TcpStream,
         Server,
@@ -69,7 +77,7 @@ where
         ClientStubArcHandle,
         ClientStubWeakHandle,
         SubServices,
-    >(addr, max_frame_size, server_state)
+    >(listener, max_frame_size, server_state)
     .await
 }
 

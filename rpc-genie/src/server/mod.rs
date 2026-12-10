@@ -104,9 +104,9 @@ where
     Listener: listener::Listener,
 {
     join_handle: Option<ServerListenRoutineJoinHandle>,
-    addr: String,
     topic: Arc<Topic<Stub>>,
     pub state: Arc<ServerState>,
+    local_addr: Option<Listener::SocketAddr>,
     _listener: PhantomData<fn() -> Listener>,
 }
 
@@ -119,7 +119,7 @@ where
         if let Some(join_handle) = self.join_handle.take() {
             join_handle.stop();
         }
-        Listener::on_routine_end(&self.addr)
+        Listener::on_routine_end(self.local_addr.take())
     }
 }
 
@@ -185,7 +185,7 @@ where
 ///
 /// This function is only useful to call manually if you plan on implementing the [`Listener`] and
 /// [`Stream`](crate::client::Stream) traits for a custom transport.
-pub async fn start_server<
+pub async fn start_server_with_listener<
     Listener,
     Stream,
     Server,
@@ -194,7 +194,7 @@ pub async fn start_server<
     ClientStubWeakHandle,
     SubServices,
 >(
-    addr: &str,
+    listener: Listener,
     max_frame_size: usize,
     server_state: Arc<Server>,
 ) -> Result<ServerHandle<Server, ClientStubArcHandle, Listener>, Error>
@@ -208,19 +208,16 @@ where
     ClientStubWeakHandle: crate::Stub<Weak<stream_handler::Handle<Stream>>> + SubscribableStub,
     SubServices: SubServicesFromState<Server>,
 {
-    let listener = Listener::bind(addr)
-        .await
-        .map_err(|error| Error::BindListener {
-            addr: addr.to_owned(),
-            source: error,
-        })?;
-
+    // error is: failed to establish local address of the provided bound listener
+    let local_addr = listener.local_addr().ok();
+    
     let topic = Arc::new(Topic::new().await);
 
     let (shutdown_msg_sender, shutdown_msg_receiver) = mpsc::unbounded_channel();
 
     let topic_weak_ref = Arc::downgrade(&topic);
     let server_state_clone = Arc::clone(&server_state);
+    
     let raw_join_handle = tokio::spawn(async move {
         server_listen_routine::<
             Listener,
@@ -245,9 +242,9 @@ where
             raw_join_handle,
             shutdown_msg_sender,
         }),
-        addr: addr.to_owned(),
         topic,
         state: server_state,
+        local_addr,
         _listener: PhantomData,
     })
 }
