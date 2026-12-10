@@ -7,8 +7,7 @@ use tokio::net::{UnixListener, UnixStream};
 use crate::{
     HandleRequest, IntoRequestHandler, SubServicesFromState, SubscribableStub,
     client::{self, ClientHandle},
-    server,
-    stream_handler,
+    server, stream_handler,
 };
 
 /// Bind a Unix socket and start serving requests in the background.
@@ -70,7 +69,7 @@ where
         addr: socket_path.to_string(),
         source: err,
     })?;
-    
+
     server::start_server_with_listener::<
         UnixListener,
         UnixStream,

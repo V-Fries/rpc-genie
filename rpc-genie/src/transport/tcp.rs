@@ -5,8 +5,7 @@ use tokio::net::{TcpListener, TcpStream, ToSocketAddrs};
 use crate::{
     HandleRequest, IntoRequestHandler, SubServicesFromState, SubscribableStub,
     client::{self, ClientHandle},
-    server,
-    stream_handler,
+    server, stream_handler,
 };
 
 /// Bind a TCP listener and start serving requests in the background.

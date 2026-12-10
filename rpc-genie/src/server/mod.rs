@@ -215,14 +215,14 @@ where
 {
     // error is: failed to establish local address of the provided bound listener
     let local_addr = listener.local_addr().ok();
-    
+
     let topic = Arc::new(Topic::new().await);
 
     let (shutdown_msg_sender, shutdown_msg_receiver) = mpsc::unbounded_channel();
 
     let topic_weak_ref = Arc::downgrade(&topic);
     let server_state_clone = Arc::clone(&server_state);
-    
+
     let raw_join_handle = tokio::spawn(async move {
         server_listen_routine::<
             Listener,
