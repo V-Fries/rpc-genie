@@ -27,7 +27,7 @@ async fn clean_up_socket_file() {
 
     assert!(Path::new(socket_file_path).exists());
 
-    drop(server);
+    server.stop().await;
 
     assert!(!Path::new(socket_file_path).exists());
 }

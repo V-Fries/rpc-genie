@@ -65,6 +65,11 @@ where
     ClientStubWeakHandle: crate::Stub<Weak<stream_handler::Handle<UnixStream>>> + SubscribableStub,
     SubServices: SubServicesFromState<Server>,
 {
+    let listener = UnixListener::bind(socket_path).map_err(|err| server::Error::BindListener {
+        addr: socket_path.to_string(),
+        source: err,
+    })?;
+
     server::start_server::<
         UnixListener,
         UnixStream,
@@ -73,7 +78,7 @@ where
         ClientStubArcHandle,
         ClientStubWeakHandle,
         SubServices,
-    >(socket_path, max_frame_size, server_state)
+    >(listener, max_frame_size, server_state)
     .await
 }
 

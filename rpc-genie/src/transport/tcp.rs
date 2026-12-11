@@ -61,6 +61,13 @@ where
     ClientStubWeakHandle: crate::Stub<Weak<stream_handler::Handle<TcpStream>>> + SubscribableStub,
     SubServices: SubServicesFromState<Server>,
 {
+    let listener = TcpListener::bind(addr)
+        .await
+        .map_err(|err| server::Error::BindListener {
+            addr: addr.to_string(),
+            source: err,
+        })?;
+
     server::start_server::<
         TcpListener,
         TcpStream,
@@ -69,7 +76,7 @@ where
         ClientStubArcHandle,
         ClientStubWeakHandle,
         SubServices,
-    >(addr, max_frame_size, server_state)
+    >(listener, max_frame_size, server_state)
     .await
 }
 
