@@ -87,7 +87,7 @@ impl ServerListenRoutineJoinHandle {
 ///     let listener = TcpListener::bind("127.0.0.1:12323").await.unwrap();
 ///     // use the generated alias not the original ServerHandle type (it's way too long)
 ///     let server_handle: service::ServerHandle<TcpListener> =
-///         rpc_genie::server::start_server_with_listener(
+///         rpc_genie::server::start_server(
 ///             listener,
 ///             MAX_FRAME_SIZE,
 ///             Arc::new(service::Server {
