@@ -68,7 +68,7 @@ where
             source: err,
         })?;
 
-    server::start_server_with_listener::<
+    server::start_server::<
         TcpListener,
         TcpStream,
         Server,

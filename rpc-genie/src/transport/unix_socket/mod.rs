@@ -70,7 +70,7 @@ where
         source: err,
     })?;
 
-    server::start_server_with_listener::<
+    server::start_server::<
         UnixListener,
         UnixStream,
         Server,

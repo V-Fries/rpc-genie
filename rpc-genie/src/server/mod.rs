@@ -107,7 +107,6 @@ where
     join_handle: Option<ServerListenRoutineJoinHandle>,
     topic: Arc<Topic<Stub>>,
     pub state: Arc<ServerState>,
-    local_addr: Option<Listener::SocketAddr>,
     _listener: PhantomData<fn() -> Listener>,
 }
 
@@ -120,7 +119,6 @@ where
         if let Some(join_handle) = self.join_handle.take() {
             join_handle.stop();
         }
-        Listener::on_routine_end(self.local_addr.take())
     }
 }
 
@@ -190,7 +188,7 @@ where
 ///
 /// This function is also the entry point if you implement the [`Listener`] and
 /// [`Stream`](crate::client::Stream) traits for a custom transport.
-pub async fn start_server_with_listener<
+pub async fn start_server<
     Listener,
     Stream,
     Server,
@@ -213,9 +211,6 @@ where
     ClientStubWeakHandle: crate::Stub<Weak<stream_handler::Handle<Stream>>> + SubscribableStub,
     SubServices: SubServicesFromState<Server>,
 {
-    // error is: failed to establish local address of the provided bound listener
-    let local_addr = listener.local_addr().ok();
-
     let topic = Arc::new(Topic::new().await);
 
     let (shutdown_msg_sender, shutdown_msg_receiver) = mpsc::unbounded_channel();
@@ -249,7 +244,6 @@ where
         }),
         topic,
         state: server_state,
-        local_addr,
         _listener: PhantomData,
     })
 }
@@ -318,4 +312,6 @@ async fn server_listen_routine<
             )
             .await
     }
+
+    listener.on_routine_end().await;
 }
