@@ -4,7 +4,6 @@ use tokio::net::{TcpListener, TcpStream, UnixListener, UnixStream};
 
 pub trait Listener: Sized + Send + 'static {
     type Stream;
-    type SocketAddr;
 
     fn accept(&self) -> impl Future<Output = Self::Stream> + Send;
 
@@ -13,7 +12,6 @@ pub trait Listener: Sized + Send + 'static {
 
 impl Listener for UnixListener {
     type Stream = UnixStream;
-    type SocketAddr = tokio::net::unix::SocketAddr;
 
     async fn accept(&self) -> UnixStream {
         loop {
@@ -26,17 +24,13 @@ impl Listener for UnixListener {
 
     async fn on_routine_end(self) {
         let Ok(socket_addr) = self.local_addr() else {
-            eprintln!("wtf1");
             return;
         };
         let Some(path) = socket_addr.as_pathname() else {
-            eprintln!("wtf2");
             return;
         };
 
-        dbg!(path);
-
-        if let Err(err) = std::fs::remove_file(&path) {
+        if let Err(err) = std::fs::remove_file(path) {
             // TODO use a logging crate
             eprintln!("Error: Failed to delete unix socket file {path:?}: {err}")
         }
@@ -45,7 +39,6 @@ impl Listener for UnixListener {
 
 impl Listener for TcpListener {
     type Stream = TcpStream;
-    type SocketAddr = core::net::SocketAddr;
 
     async fn accept(&self) -> TcpStream {
         loop {
