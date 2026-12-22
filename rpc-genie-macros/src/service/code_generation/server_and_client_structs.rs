@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Fields, Ident, ItemStruct, Type, parse_quote};
+use syn::{Field, Fields, GenericArgument, Ident, ItemStruct, PathArguments, Type, parse_quote};
 
 use crate::{Service, service::SubService};
 
@@ -110,17 +110,11 @@ impl Service {
 
         let mut contains_topic_field = false;
 
-        let fields = fields.iter().cloned().map(|mut field| match field.ty {
-            Type::Path(type_path) if type_path.path.is_ident("Topic") => {
-                contains_topic_field = true;
-                field.ty = parse_quote! {
-                    rpc_genie::Topic<
-                        #opposite_stub_weak_handle_type_name<Stream>
-                    >
-                };
-                field
-            }
-            _ => field,
+        let fields = fields.iter().cloned().map(|field| {
+            let (field, is_topic_field) =
+                Self::rewrite_topic_field(field, &opposite_stub_weak_handle_type_name);
+            contains_topic_field |= is_topic_field;
+            field
         });
 
         let mut fields = quote! {
@@ -137,5 +131,47 @@ impl Service {
         }
 
         fields
+    }
+
+    fn rewrite_topic_field(
+        mut field: Field,
+        opposite_stub_weak_handle_type_name: &TokenStream,
+    ) -> (Field, bool) {
+        if let Type::Path(type_path) = &field.ty {
+            if type_path.path.is_ident("Topic") {
+                field.ty = parse_quote! {
+                    rpc_genie::Topic<#opposite_stub_weak_handle_type_name<Stream>>
+                };
+                return (field, true);
+            }
+
+            if type_path.path.segments.len() == 1
+                && type_path.path.segments[0].ident == "FilteredTopic"
+            {
+                let Some(segment) = type_path.path.segments.last() else {
+                    return (field, false);
+                };
+                let PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+                    return (field, false);
+                };
+                if arguments.args.len() != 1 {
+                    return (field, false);
+                }
+                let Some(GenericArgument::Type(filter_type)) = arguments.args.first() else {
+                    return (field, false);
+                };
+                let filter_type = filter_type.clone();
+
+                field.ty = parse_quote! {
+                    rpc_genie::FilteredTopic<
+                        #filter_type,
+                        #opposite_stub_weak_handle_type_name<Stream>
+                    >
+                };
+                return (field, true);
+            }
+        }
+
+        (field, false)
     }
 }
