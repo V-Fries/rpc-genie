@@ -14,7 +14,7 @@ pub use send_request::SendRequest;
 
 #[doc(hidden)]
 pub mod topic;
-pub use topic::{Topic, FilteredTopic};
+pub use topic::{FilteredTopic, Topic};
 
 mod transport;
 pub use transport::{tcp, unix_socket};
