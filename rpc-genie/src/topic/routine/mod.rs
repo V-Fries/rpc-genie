@@ -1,18 +1,33 @@
 mod subscribed_stubs;
 pub use subscribed_stubs::SubscribedStubs;
 
-use std::sync::Arc;
+use std::{hash::Hash, sync::Arc};
 
 use tokio::sync::{RwLock, mpsc, oneshot};
 
-use crate::{SubscribableStub, stream_handler::StreamId, topic::TopicId};
+use crate::{
+    SubscribableStub,
+    stream_handler::StreamId,
+    topic::{TopicId, WeakFilteredTopic},
+};
 
-pub(super) struct Routine<Stub>
+pub(super) struct Routine<Filter, Stub>
 where
     Stub: SubscribableStub,
+    Filter: Eq + Hash + Send + Sync + 'static,
 {
     id: TopicId,
     subscribed_stubs: Arc<RwLock<SubscribedStubs<Stub>>>,
+    filtered_topic_info: Option<FilteredTopicInfo<Filter, Stub>>,
+}
+
+pub(super) struct FilteredTopicInfo<Filter, Stub>
+where
+    Stub: SubscribableStub,
+    Filter: Eq + Hash + Send + Sync + 'static,
+{
+    pub topics_weak_ref: WeakFilteredTopic<Filter, Stub>,
+    pub filter: Filter,
 }
 
 pub(super) type RoutineCommandSender<Stub> = mpsc::Sender<RoutineCommand<Stub>>;
@@ -34,11 +49,14 @@ pub(super) enum RoutineCommand<Stub> {
     },
 }
 
-impl<Stub> Routine<Stub>
+impl<Filter, Stub> Routine<Filter, Stub>
 where
     Stub: Send + Sync + SubscribableStub + 'static,
+    Filter: Eq + Hash + Send + Sync + Clone + 'static,
 {
-    pub(super) async fn spawn() -> (
+    pub(super) async fn spawn(
+        filtered_topic_info: Option<FilteredTopicInfo<Filter, Stub>>,
+    ) -> (
         RoutineCommandSender<Stub>,
         Arc<RwLock<SubscribedStubs<Stub>>>,
     ) {
@@ -57,6 +75,7 @@ where
             Self {
                 id,
                 subscribed_stubs: subscribed_stubs_clone,
+                filtered_topic_info,
             }
             .routine(command_receiver, stub_died_sender, stub_died_receiver)
             .await
@@ -102,17 +121,20 @@ where
                 stub,
                 confirmation_sender,
             } => {
-                self.handle_stub_subscribed(stub, stub_died_sender.downgrade())
-                    .await;
-                let _ = confirmation_sender.send(());
+                self.handle_stub_subscribed(
+                    stub,
+                    stub_died_sender.downgrade(),
+                    confirmation_sender,
+                )
+                .await;
             }
 
             RoutineCommand::Unsubscribe {
                 stream_id,
                 confirmation_sender,
             } => {
-                self.handle_stub_unsubscribed(stream_id).await;
-                let _ = confirmation_sender.send(());
+                self.handle_stub_unsubscribed(stream_id, confirmation_sender)
+                    .await;
             }
         }
     }
@@ -121,19 +143,30 @@ where
         &mut self,
         stub: Arc<Stub>,
         stub_died_sender: StubDiedNotificationSender,
+        subscription_confirmation_sender: oneshot::Sender<()>,
     ) {
         self.subscribed_stubs
             .write()
             .await
             .add(stub, self.id, stub_died_sender)
-            .await
+            .await;
+
+        let _ = subscription_confirmation_sender.send(());
     }
 
-    async fn handle_stub_unsubscribed(&mut self, stream_id: StreamId) {
+    async fn handle_stub_unsubscribed(
+        &mut self,
+        stream_id: StreamId,
+        subscription_confirmation_sender: oneshot::Sender<()>,
+    ) {
         self.subscribed_stubs
             .write()
             .await
             .remove::<true>(stream_id, self.id);
+
+        let _ = subscription_confirmation_sender.send(());
+
+        self.schedule_topic_cleanup();
     }
 
     async fn handle_stub_died(&mut self, stream_id: StreamId) {
@@ -141,5 +174,38 @@ where
             .write()
             .await
             .remove::<false>(stream_id, self.id);
+
+        self.schedule_topic_cleanup();
+    }
+
+    fn schedule_topic_cleanup(&self) {
+        let Some(FilteredTopicInfo {
+            topics_weak_ref,
+            filter,
+        }) = &self.filtered_topic_info
+        else {
+            return;
+        };
+
+        let topics_weak_ref = topics_weak_ref.clone();
+        let filter = filter.clone();
+
+        // Do not block the routine on the map lock: a subscriber can hold it while waiting
+        // for the routine to process its subscribe command. (i.e. if the routine locks this we
+        // could deadlock, so we spawn a sub task to handle this)
+        tokio::spawn(async move {
+            let Some(topics) = topics_weak_ref.upgrade() else {
+                return;
+            };
+
+            let mut topics = topics.topics.lock().await;
+            let Some(topic) = topics.get(&filter) else {
+                return;
+            };
+            if topic.has_subscribers().await {
+                return;
+            }
+            topics.remove(&filter);
+        });
     }
 }
